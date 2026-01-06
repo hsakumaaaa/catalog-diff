@@ -1,0 +1,579 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <title>カタログくらべる君</title>
+    <style>
+      body {
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+        margin: 24px;
+        background: #fafafa;
+      }
+      h1 {
+        font-size: 22px;
+        margin-bottom: 4px;
+      }
+      .subtitle {
+        color: #666;
+        margin-bottom: 24px;
+        font-size: 13px;
+      }
+      h2 {
+        font-size: 16px;
+        margin: 0 0 4px;
+      }
+      .card {
+        background: #fff;
+        border-radius: 10px;
+        border: 1px solid #ddd;
+        padding: 16px 18px;
+        margin-bottom: 20px;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+      }
+      .desc {
+        font-size: 12px;
+        color: #555;
+        margin-bottom: 10px;
+        line-height: 1.5;
+      }
+      form {
+        margin-top: 8px;
+      }
+      label {
+        display: block;
+        margin: 8px 0 2px;
+        font-size: 13px;
+        font-weight: 500;
+      }
+      input[type="file"],
+      select {
+        font-size: 13px;
+        padding: 4px;
+        width: 100%;
+        box-sizing: border-box;
+      }
+      button {
+        margin-top: 12px;
+        padding: 6px 14px;
+        font-size: 13px;
+        border-radius: 999px;
+        border: none;
+        cursor: pointer;
+        background: #2f6bff;
+        color: #fff;
+      }
+      button:hover {
+        background: #2553c2;
+      }
+      button:disabled {
+        opacity: 0.6;
+        cursor: default;
+      }
+      .hint {
+        font-size: 11px;
+        color: #777;
+        margin-top: 2px;
+        line-height: 1.4;
+      }
+      .output-title {
+        font-size: 13px;
+        font-weight: 600;
+        margin: 12px 0 4px;
+      }
+      pre {
+        background: #f5f5f5;
+        padding: 10px;
+        white-space: pre-wrap;
+        max-height: 320px;
+        overflow: auto;
+        font-size: 12px;
+        border-radius: 6px;
+        border: 1px solid #e0e0e0;
+      }
+      .small {
+        font-size: 11px;
+        color: #777;
+      }
+      .badge {
+        display: inline-block;
+        padding: 1px 6px;
+        font-size: 11px;
+        border-radius: 999px;
+        margin-right: 6px;
+      }
+      .badge-ok {
+        background: #e3f4e8;
+        color: #257942;
+      }
+      .badge-ng {
+        background: #fde8e8;
+        color: #b3261e;
+      }
+      ul.result-list {
+        list-style: none;
+        padding-left: 0;
+        margin: 4px 0 0;
+        font-size: 12px;
+      }
+      ul.result-list li {
+        margin: 2px 0;
+      }
+      .mono {
+        font-family: SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
+          "Courier New", monospace;
+      }
+      .toggle-json {
+        font-size: 11px;
+        margin-left: 8px;
+        padding: 2px 8px;
+        background: #eee;
+        color: #555;
+      }
+      .field-diff {
+        margin-left: 20px;
+        font-size: 11px;
+      }
+      .section-title {
+        margin-top: 8px;
+        font-weight: 600;
+        font-size: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>カタログくらべる君</h1>
+    <div class="subtitle">
+      カタログPDFとマスタ（Excel）をアップロードして、<br />
+      「商品情報」と「説明テキスト／素材・原産国」がマスタ通りになっているかを確認します。
+    </div>
+
+
+    
+    <!-- ① 商品マスタとの比較 -->
+    <div class="card">
+      <h2>① 商品情報の比較</h2>
+      <div class="desc">
+        カタログPDFに載っている
+        <strong>商品名・カラー・JAN・価格・入数</strong>が、<br />
+        商品マスタ（JP【WEB】シート）と一致しているかを確認します。
+      </div>
+
+      <form id="form-products">
+        <label>カタログPDF（日本語／英語どちらでも可）</label>
+        <input
+          type="file"
+          name="catalog_pdf"
+          accept="application/pdf"
+          required
+        />
+        <div class="hint">例: 20250806_catalog-Aug2025_JP.pdf など</div>
+
+        <label style="margin-top:10px;">商品マスタExcel</label>
+        <input type="file" name="master_file" accept=".xlsx,.xls" required />
+        <div class="hint">
+          ・JP【WEB】シートを含む商品マスタファイルを指定してください。<br />
+          ・text_2025AW_catalog_web.xlsx
+          ではなく、商品マスタの方を入れます。
+        </div>
+
+        <button type="submit">商品情報を照合する</button>
+        <div class="hint small">
+          ※ カタログにのみ存在する商品・内容がズレている商品を一覧表示します。
+        </div>
+      </form>
+
+      <div class="output-title">
+        商品情報チェック結果
+        <button id="toggle-products-json" type="button" class="toggle-json">
+          JSON表示を切り替え
+        </button>
+      </div>
+      <div id="output-products-human" class="small">
+        （まだ実行していません）
+      </div>
+      <pre id="output-products-json" style="display:none;">（JSONなし）</pre>
+    </div>
+
+
+
+    <!-- ② text + 素材原産国 シートとのテキスト比較 -->
+    <div class="card">
+      <h2>② テキスト（説明文／素材・原産国）の比較</h2>
+      <div class="desc">
+        text_2025AW_catalog_web.xlsx の
+        <strong>text シート</strong>と<strong>素材原産国シート</strong>に入っている<br />
+        シリーズごとのテキストが、カタログPDFに正しく記載されているかを確認します。
+      </div>
+
+      <form id="form-text">
+        <label>カタログPDF</label>
+        <input
+          type="file"
+          name="catalog_pdf"
+          accept="application/pdf"
+          required
+        />
+        <div class="hint">
+          ・日本語版カタログまたは英語版カタログを指定します。<br />
+          ・新商品など、まだPDFに反映されていないものは
+          <code>未掲載</code> と表示されます。
+        </div>
+
+        <label style="margin-top:10px;">text マスタExcel</label>
+        <input
+          type="file"
+          name="text_master"
+          accept=".xlsx,.xls"
+          required
+        />
+        <div class="hint">
+          ・ファイル: <code>text_2025AW_catalog_web.xlsx</code><br />
+          ・シート名: <code>text</code> / <code>素材原産国</code>
+        </div>
+
+        <label style="margin-top:10px;">言語</label>
+        <select name="lang">
+          <option value="jp">日本語カタログ用テキスト（JP列）</option>
+          <option value="en">英語カタログ用テキスト（EN列）</option>
+        </select>
+
+        <button type="submit">テキストを照合する</button>
+        <div class="hint small">
+          ※ 説明テキストと素材/原産国テキストを同時にチェックします。
+        </div>
+      </form>
+
+      <div class="output-title">
+        テキストチェック結果
+        <button id="toggle-json" type="button" class="toggle-json">
+          JSON表示を切り替え
+        </button>
+      </div>
+      <div id="output-text-human" class="small">
+        （まだ実行していません）
+      </div>
+      <pre id="output-text-json" style="display:none;">（JSONなし）</pre>
+    </div>
+
+
+
+    <script>
+      const outProductsHuman = document.getElementById("output-products-human");
+      const outProductsJson = document.getElementById("output-products-json");
+      const toggleProductsJsonBtn = document.getElementById(
+        "toggle-products-json"
+      );
+
+      const outTextHuman = document.getElementById("output-text-human");
+      const outTextJson = document.getElementById("output-text-json");
+      const toggleJsonBtn = document.getElementById("toggle-json");
+
+      toggleProductsJsonBtn.addEventListener("click", () => {
+        if (outProductsJson.style.display === "none") {
+          outProductsJson.style.display = "block";
+          toggleProductsJsonBtn.textContent = "JSON表示を隠す";
+        } else {
+          outProductsJson.style.display = "none";
+          toggleProductsJsonBtn.textContent = "JSON表示を切り替え";
+        }
+      });
+
+      toggleJsonBtn.addEventListener("click", () => {
+        if (outTextJson.style.display === "none") {
+          outTextJson.style.display = "block";
+          toggleJsonBtn.textContent = "JSON表示を隠す";
+        } else {
+          outTextJson.style.display = "none";
+          toggleJsonBtn.textContent = "JSON表示を切り替え";
+        }
+      });
+
+      async function handleSubmit(form, url, mode) {
+        const formData = new FormData(form);
+        const lang = formData.get("lang");
+        let endpoint = url;
+        if (lang && mode === "text") {
+          endpoint += `?lang=${encodeURIComponent(lang)}`;
+        }
+
+        if (mode === "products") {
+          outProductsHuman.textContent = "送信中...";
+          outProductsJson.textContent = "";
+        } else {
+          outTextHuman.textContent = "送信中...";
+          outTextJson.textContent = "";
+        }
+
+        try {
+          const res = await fetch(endpoint, {
+            method: "POST",
+            body: formData,
+          });
+
+          let data;
+          try {
+            data = await res.json();
+          } catch (e) {
+            const msg =
+              "レスポンスがJSONとして解釈できませんでした。\nHTTPステータス: " +
+              res.status;
+            if (mode === "products") {
+              outProductsHuman.textContent = msg;
+            } else {
+              outTextHuman.textContent = msg;
+            }
+            return;
+          }
+
+          if (mode === "products") {
+            renderProductsResult(data);
+          } else {
+            renderTextResult(data);
+          }
+        } catch (e) {
+          const msg = "エラーが発生しました: " + e;
+          if (mode === "products") {
+            outProductsHuman.textContent = msg;
+          } else {
+            outTextHuman.textContent = msg;
+          }
+        }
+      }
+
+
+
+      // 商品情報チェック結果の整形表示
+      function renderProductsResult(data) {
+        outProductsJson.textContent = JSON.stringify(data, null, 2);
+
+        if (
+          !data ||
+          !data.summary ||
+          !Array.isArray(data.only_in_catalog) ||
+          !Array.isArray(data.mismatched_products)
+        ) {
+          outProductsHuman.textContent = "不正なレスポンス形式です。";
+          return;
+        }
+
+        const summary = data.summary;
+        const onlyInCatalog = data.only_in_catalog;
+        const mismatched = data.mismatched_products;
+
+        const catalogCount =
+          summary.catalog_product_count ?? onlyInCatalog.length;
+        const masterCount = summary.master_product_count ?? 0;
+        const mismatchedCount =
+          summary.mismatched_count ?? mismatched.length;
+
+        let html = "";
+        html += `<div>カタログ内の商品数: <strong>${catalogCount}</strong></div>`;
+        html += `<div>マスタ内の商品数: <strong>${masterCount}</strong></div>`;
+        html += `<div>カタログにのみ存在する商品数: <strong>${onlyInCatalog.length}</strong></div>`;
+        html += `<div>内容に差異がある商品数: <strong style="color:#b3261e;">${mismatchedCount}</strong></div>`;
+
+        if (onlyInCatalog.length > 0) {
+          html += `<div class="section-title">⚠️ カタログにのみ存在する商品（マスタに無い商品番号）</div>`;
+          html += `<div class="small">カタログに記載されているが、マスタには存在しない商品です。</div>`;
+          html += `<ul class="result-list">`;
+          for (const code of onlyInCatalog) {
+            html += `<li><span class="badge badge-ng">片側のみ</span><span class="mono">${escapeHtml(
+              code
+            )}</span></li>`;
+          }
+          html += `</ul>`;
+        }
+
+        if (mismatched.length > 0) {
+          const fieldLabels = {
+            name: "商品名",
+            color: "カラー",
+            jan: "JAN",
+            price: "価格",
+            qty: "入数",
+          };
+
+          html += `<div class="section-title">⚠️ 内容に差異がある商品</div>`;
+          html += `<div class="small">同じ商品番号だが、カタログとマスタで内容が異なる項目があります。</div>`;
+          html += `<ul class="result-list">`;
+
+          for (const r of mismatched) {
+            const code = r.code || "";
+            html += `<li><span class="badge badge-ng">差異あり</span><span class="mono">${escapeHtml(
+              code
+            )}</span>`;
+
+            const diffs = r.diffs || {};
+            const fields = Object.keys(diffs);
+            if (fields.length > 0) {
+              html += `<div class="field-diff">`;
+              for (const f of fields) {
+                const label = fieldLabels[f] || f;
+                const cVal =
+                  diffs[f].catalog === null || diffs[f].catalog === ""
+                    ? "(空欄)"
+                    : escapeHtml(diffs[f].catalog);
+                const mVal =
+                  diffs[f].master === null || diffs[f].master === ""
+                    ? "(空欄)"
+                    : escapeHtml(diffs[f].master);
+                html += `<div>・${label}: カタログ「${cVal}」 / マスタ「${mVal}」</div>`;
+              }
+              html += `</div>`;
+            }
+
+            html += `</li>`;
+          }
+
+          html += `</ul>`;
+        }
+
+        if (onlyInCatalog.length === 0 && mismatched.length === 0) {
+          html += `<div style="margin-top:8px; color:#257942;">✅ カタログに記載されている全ての商品について、商品名・カラー・JAN・価格・入数がマスタと一致しています。</div>`;
+        }
+
+        outProductsHuman.innerHTML = html;
+      }
+
+
+
+      // テキスト（説明 + 素材原産国）チェック結果の整形表示
+      function renderTextResult(data) {
+        outTextJson.textContent = JSON.stringify(data, null, 2);
+
+        // サーバー側エラー（FastAPI の {"detail": "..."}）を優先的に表示
+        if (data && data.detail) {
+          outTextHuman.textContent = "サーバー側エラー: " + data.detail;
+          return;
+        }
+
+        // 旧フォーマット（text だけ）にも一応対応
+        if (data && data.summary && Array.isArray(data.records)) {
+          const wrapper = { text: data, material: null };
+          return renderTextResult(wrapper);
+        }
+
+        if (!data || !data.text || !data.text.summary) {
+          outTextHuman.textContent = "不正なレスポンス形式です。";
+          return;
+        }
+
+        const textPart = data.text;
+        const matPart = data.material;
+
+        let html = "";
+
+
+
+        // --- 説明テキスト (textシート) ---
+        const textSummary = textPart.summary;
+        const textRecords = Array.isArray(textPart.records)
+          ? textPart.records
+          : [];
+
+        const textFound = textRecords.filter((r) => r.found);
+        const textMissing = textRecords.filter((r) => !r.found);
+
+        html += `<div class="section-title">説明テキスト（text シート）</div>`;
+        html += `<div>対象シリーズ数: <strong>${textSummary.total}</strong></div>`;
+        html += `<div>掲載確認できたシリーズ: <strong style="color:#257942;">${textSummary.found_count}</strong></div>`;
+        html += `<div>未掲載 / 文言差異の可能性: <strong style="color:#b3261e;">${textSummary.not_found_count}</strong></div>`;
+
+        if (textFound.length > 0) {
+          html += `<div style="margin-top:4px;">✅ <strong>PDFで見つかったシリーズ（説明文）</strong></div>`;
+          html += `<ul class="result-list">`;
+          for (const r of textFound) {
+            const id = (r.id || "").replace(/\n/g, " / ");
+            html += `<li><span class="badge badge-ok">OK</span>${escapeHtml(
+              id
+            )}（ページ ${r.page}）</li>`;
+          }
+          html += `</ul>`;
+        }
+
+        if (textMissing.length > 0) {
+          html += `<div style="margin-top:4px;">⚠️ <strong>PDFで見つからなかったシリーズ（説明文）</strong></div>`;
+          html += `<ul class="result-list">`;
+          for (const r of textMissing) {
+            const id = (r.id || "").replace(/\n/g, " / ");
+            html += `<li><span class="badge badge-ng">未掲載?</span>${escapeHtml(
+              id
+            )}</li>`;
+          }
+          html += `</ul>`;
+        }
+
+        // --- 素材 / 原産国 (素材原産国シート) ---
+        if (matPart && matPart.summary) {
+          const matSummary = matPart.summary;
+          const matRecords = Array.isArray(matPart.records)
+            ? matPart.records
+            : [];
+
+          const matFound = matRecords.filter((r) => r.found);
+          const matMissing = matRecords.filter((r) => !r.found);
+
+          html += `<div class="section-title" style="margin-top:10px;">素材 / 原産国（素材原産国 シート）</div>`;
+          html += `<div>対象シリーズ数: <strong>${matSummary.total}</strong></div>`;
+          html += `<div>掲載確認できたシリーズ: <strong style="color:#257942;">${matSummary.found_count}</strong></div>`;
+          html += `<div>未掲載 / 文言差異の可能性: <strong style="color:#b3261e;">${matSummary.not_found_count}</strong></div>`;
+
+          if (matFound.length > 0) {
+            html += `<div style="margin-top:4px;">✅ <strong>PDFで見つかったシリーズ（素材/原産国）</strong></div>`;
+            html += `<ul class="result-list">`;
+            for (const r of matFound) {
+              const id = (r.id || "").replace(/\n/g, " / ");
+              html += `<li><span class="badge badge-ok">OK</span>${escapeHtml(
+                id
+              )}（ページ ${r.page}）</li>`;
+            }
+            html += `</ul>`;
+          }
+
+          if (matMissing.length > 0) {
+            html += `<div style="margin-top:4px;">⚠️ <strong>PDFで見つからなかったシリーズ（素材/原産国）</strong></div>`;
+            html += `<ul class="result-list">`;
+            for (const r of matMissing) {
+              const id = (r.id || "").replace(/\n/g, " / ");
+              html += `<li><span class="badge badge-ng">未掲載?</span>${escapeHtml(
+                id
+              )}</li>`;
+            }
+            html += `</ul>`;
+            html += `<div class="hint" style="margin-top:4px;">
+              ・新商品など、そもそもこの版のPDFに入っていない可能性があります。<br/>
+              ・または、マスタと1文字以上文章が異なっている可能性があります。
+            </div>`;
+          }
+        }
+
+        outTextHuman.innerHTML = html;
+      }
+
+
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#039;");
+      }
+
+      document
+        .getElementById("form-products")
+        .addEventListener("submit", function (e) {
+          e.preventDefault();
+          handleSubmit(this, "/compare_catalog_with_master", "products");
+        });
+
+      document
+        .getElementById("form-text")
+        .addEventListener("submit", function (e) {
+          e.preventDefault();
+          handleSubmit(this, "/compare_catalog_text_with_master", "text");
+        });
+    </script>
+  </body>
+</html>
